@@ -216,10 +216,18 @@
                 </div>
 
                 <div class="form-group">
-                    <label for="inputClienteId">Propietario Asignado <span class="required" style="color:#ef4444; font-weight:800;">*</span></label>
-                    <select id="inputClienteId" required>
-                        <option value="" disabled selected>Seleccione el cliente propietario...</option>
-                    </select>
+                    <label for="inputClienteNombreDisplay">Propietario Asignado <span class="required" style="color:#ef4444; font-weight:800;">*</span></label>
+                    <input type="hidden" id="inputClienteId">
+                    <div style="display:flex; gap:8px; align-items:stretch;">
+                        <input type="text" id="inputClienteNombreDisplay" placeholder="Haga clic en Buscar para seleccionar un propietario..." readonly onclick="abrirModalSelectorPropietario()" style="flex:1; background:#f8fafc; cursor:pointer;" required>
+                        <button type="button" class="btn-filter-search" onclick="abrirModalSelectorPropietario()" style="white-space:nowrap; padding:0 14px;">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                <circle cx="11" cy="11" r="8"></circle>
+                                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                            </svg>
+                            Buscar
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -228,6 +236,53 @@
                 <button type="submit" class="btn-primary" id="btnGuardar">Guardar Mascota</button>
             </div>
         </form>
+    </div>
+</div>
+
+<!-- ================= MODAL SELECTOR PAGINADO DE PROPIETARIO ================= -->
+<div class="modal-overlay" id="modalSelectorPropietario" style="z-index: 1100;">
+    <div class="modal-container" style="max-width: 680px; width: 95%;">
+        <div class="modal-header">
+            <h3><span>👤</span> Seleccionar Propietario</h3>
+            <button class="btn-close-modal" onclick="cerrarModalSelectorPropietario()">&times;</button>
+        </div>
+
+        <div class="modal-body">
+            <div class="filter-search-box" style="margin-bottom: 14px; width: 100%;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="text" id="buscadorPropietarioModal" placeholder="Buscar por nombre, apellido, DNI o teléfono..." oninput="filtrarPropietariosModal()">
+            </div>
+
+            <div class="table-responsive" style="border:1px solid #e2e8f0; border-radius:10px; overflow:hidden;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>PROPIETARIO</th>
+                            <th>DNI</th>
+                            <th>TELÉFONO</th>
+                            <th style="text-align:right;">ACCIÓN</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaPropietariosSelectorBody">
+                        <tr>
+                            <td colspan="4" class="empty-state">Cargando propietarios...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="pagination-container" id="paginacionPropietarioSelector" style="margin-top: 12px; padding: 10px 4px; display:none;">
+                <div class="pagination-info" id="paginacionPropietarioInfo">Mostrando 0 de 0</div>
+                <div class="pagination-nav" id="paginacionPropietarioNav"></div>
+            </div>
+        </div>
+
+        <div class="modal-footer">
+            <button type="button" class="btn-secondary" onclick="cerrarModalSelectorPropietario()">Cerrar</button>
+        </div>
     </div>
 </div>
 
@@ -435,18 +490,119 @@
             const resp = await fetch('/api/clientes');
             if (resp.ok) {
                 clientesLista = await resp.json();
-                const select = document.getElementById('inputClienteId');
-                select.innerHTML = '<option value="" disabled selected>Seleccione el cliente propietario...</option>';
-                clientesLista.forEach(c => {
-                    const opt = document.createElement('option');
-                    opt.value = c.id;
-                    opt.textContent = `${c.nombre} ${c.apellido} (DNI: ${c.dni || 'S/D'})`;
-                    select.appendChild(opt);
-                });
             }
         } catch (e) {
             console.error(e);
         }
+    }
+
+    // Estado para el Modal Selector Paginado de Propietario
+    let propietariosModalFiltrados = [];
+    let paginaPropietarioModal = 1;
+    const ITEMS_POR_PAGINA_PROPIETARIO = 5;
+
+    async function abrirModalSelectorPropietario() {
+        if (!clientesLista || clientesLista.length === 0) {
+            await cargarComboClientes();
+        }
+        document.getElementById('buscadorPropietarioModal').value = '';
+        filtrarPropietariosModal();
+        document.getElementById('modalSelectorPropietario').classList.add('active');
+        setTimeout(() => document.getElementById('buscadorPropietarioModal').focus(), 100);
+    }
+
+    function cerrarModalSelectorPropietario() {
+        document.getElementById('modalSelectorPropietario').classList.remove('active');
+    }
+
+    function filtrarPropietariosModal() {
+        const q = (document.getElementById('buscadorPropietarioModal').value || '').toLowerCase().trim();
+        propietariosModalFiltrados = (clientesLista || []).filter(c => {
+            if (!q) return true;
+            const nombreCompleto = `${c.nombre || ''} ${c.apellido || ''}`.toLowerCase().trim();
+            const nombreInvertido = `${c.apellido || ''} ${c.nombre || ''}`.toLowerCase().trim();
+            return nombreCompleto.includes(q) ||
+                nombreInvertido.includes(q) ||
+                (c.dni && c.dni.toLowerCase().includes(q)) ||
+                (c.telefono && c.telefono.toLowerCase().includes(q));
+        });
+        paginaPropietarioModal = 1;
+        renderizarTablaPropietariosModal();
+    }
+
+    function renderizarTablaPropietariosModal() {
+        const tbody = document.getElementById('tablaPropietariosSelectorBody');
+        const pagContainer = document.getElementById('paginacionPropietarioSelector');
+        const pagInfo = document.getElementById('paginacionPropietarioInfo');
+        const pagNav = document.getElementById('paginacionPropietarioNav');
+        tbody.innerHTML = '';
+
+        const total = propietariosModalFiltrados.length;
+        if (total === 0) {
+            tbody.innerHTML = `<tr><td colspan="4" class="empty-state">No se encontraron propietarios con ese criterio.</td></tr>`;
+            pagContainer.style.display = 'none';
+            return;
+        }
+
+        const totalPaginas = Math.ceil(total / ITEMS_POR_PAGINA_PROPIETARIO);
+        if (paginaPropietarioModal > totalPaginas) paginaPropietarioModal = totalPaginas;
+
+        const inicio = (paginaPropietarioModal - 1) * ITEMS_POR_PAGINA_PROPIETARIO;
+        const fin = Math.min(inicio + ITEMS_POR_PAGINA_PROPIETARIO, total);
+        const pagina = propietariosModalFiltrados.slice(inicio, fin);
+
+        pagina.forEach(c => {
+            const tr = document.createElement('tr');
+            tr.style.cursor = 'pointer';
+            tr.onclick = () => seleccionarPropietarioModal(c.id);
+            tr.innerHTML = `
+                <td>
+                    <strong style="color:#0f172a;">${c.nombre || ''} ${c.apellido || ''}</strong>
+                    ${c.correo ? `<div style="font-size:11px; color:#64748b;">${c.correo}</div>` : ''}
+                </td>
+                <td><span class="dni-badge">${c.dni || 'S/D'}</span></td>
+                <td style="color:#475569; font-size:13px;">${c.telefono || 'Sin teléfono'}</td>
+                <td style="text-align:right;">
+                    <button type="button" class="btn-primary" style="padding:6px 12px; font-size:12px;" onclick="event.stopPropagation(); seleccionarPropietarioModal(${c.id})">
+                        Seleccionar
+                    </button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        pagContainer.style.display = 'flex';
+        pagInfo.innerHTML = `Mostrando <strong>${inicio + 1} - ${fin}</strong> de <strong>${total}</strong>`;
+        pagNav.innerHTML = '';
+
+        const btnPrev = document.createElement('button');
+        btnPrev.type = 'button';
+        btnPrev.className = 'page-btn';
+        btnPrev.innerHTML = '&lsaquo; Ant.';
+        btnPrev.disabled = paginaPropietarioModal === 1;
+        btnPrev.onclick = () => { if (paginaPropietarioModal > 1) { paginaPropietarioModal--; renderizarTablaPropietariosModal(); } };
+        pagNav.appendChild(btnPrev);
+
+        const spanPag = document.createElement('span');
+        spanPag.style.cssText = 'font-size:12px; font-weight:700; color:#475569; padding:0 8px;';
+        spanPag.textContent = `${paginaPropietarioModal} / ${totalPaginas}`;
+        pagNav.appendChild(spanPag);
+
+        const btnNext = document.createElement('button');
+        btnNext.type = 'button';
+        btnNext.className = 'page-btn';
+        btnNext.innerHTML = 'Sig. &rsaquo;';
+        btnNext.disabled = paginaPropietarioModal === totalPaginas;
+        btnNext.onclick = () => { if (paginaPropietarioModal < totalPaginas) { paginaPropietarioModal++; renderizarTablaPropietariosModal(); } };
+        pagNav.appendChild(btnNext);
+    }
+
+    function seleccionarPropietarioModal(clienteId) {
+        const cliente = (clientesLista || []).find(c => String(c.id) === String(clienteId));
+        if (!cliente) return;
+        document.getElementById('inputClienteId').value = cliente.id;
+        document.getElementById('inputClienteNombreDisplay').value = `${cliente.nombre || ''} ${cliente.apellido || ''} (DNI: ${cliente.dni || 'S/D'})`;
+        cerrarModalSelectorPropietario();
     }
 
     async function cargarCatalogos() {
@@ -659,6 +815,8 @@
     function abrirModalCrear() {
         document.getElementById('formMascota').reset();
         document.getElementById('mascotaId').value = '';
+        document.getElementById('inputClienteId').value = '';
+        document.getElementById('inputClienteNombreDisplay').value = '';
         document.getElementById('modalTitulo').innerHTML = '<span>➕</span> Registrar Nueva Mascota';
         document.getElementById('btnGuardar').textContent = 'Guardar Mascota';
         document.getElementById('modalMascota').classList.add('active');
@@ -679,6 +837,10 @@
             document.getElementById('inputFechaNacimiento').value = m.fechaNacimiento || '';
             document.getElementById('inputPeso').value = m.peso || '';
             document.getElementById('inputClienteId').value = m.clienteId || '';
+            const cli = (clientesLista || []).find(c => String(c.id) === String(m.clienteId));
+            document.getElementById('inputClienteNombreDisplay').value = cli
+                ? `${cli.nombre || ''} ${cli.apellido || ''} (DNI: ${cli.dni || 'S/D'})`
+                : (m.clienteNombre || '');
 
             document.getElementById('modalTitulo').innerHTML = '<span>✏️</span> Editar Mascota';
             document.getElementById('btnGuardar').textContent = 'Actualizar Cambios';
@@ -694,6 +856,13 @@
 
     async function guardarMascota(e) {
         e.preventDefault();
+
+        const clienteId = document.getElementById('inputClienteId').value;
+        if (!clienteId) {
+            mostrarToast("Debe seleccionar un propietario para la mascota.", "error");
+            abrirModalSelectorPropietario();
+            return;
+        }
 
         const id = document.getElementById('mascotaId').value;
         const payload = {

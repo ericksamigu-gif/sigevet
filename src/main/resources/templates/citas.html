@@ -159,6 +159,8 @@
                             <input type="text" id="filtroTexto" placeholder="Buscar por paciente, motivo o veterinario..." onkeydown="if(event.key==='Enter') aplicarFiltrosLista()">
                         </div>
 
+                        <input type="date" id="filtroFechaLista" class="filter-select" onchange="aplicarFiltrosLista()" title="Filtrar por fecha">
+
                         <select id="filtroEstadoLista" class="filter-select" onchange="aplicarFiltrosLista()">
                             <option value="TODOS">Todos los estados</option>
                             <option value="PROGRAMADA">Solo Programadas</option>
@@ -492,16 +494,18 @@
     ];
 
     document.addEventListener("DOMContentLoaded", () => {
-        // Inicializar fecha de hoy
-        const hoy = new Date().toISOString().split('T')[0];
+        // Inicializar fecha de hoy (local)
+        const hoy = formatearFechaLocalISO(new Date());
         fechaAgendaSeleccionada = hoy;
         document.getElementById('agendaFechaPicker').value = hoy;
+        const filtroFechaLista = document.getElementById('filtroFechaLista');
+        if (filtroFechaLista) filtroFechaLista.value = hoy;
         const inputFecha = document.getElementById('inputFecha');
         inputFecha.value = hoy;
         inputFecha.min = hoy;
 
         cargarCitas();
-        cargarEstadisticas();
+        cargarEstadisticas(hoy);
         cargarComboMascotas();
         cargarComboVeterinarios();
     });
@@ -535,9 +539,10 @@
         }
     }
 
-    async function cargarEstadisticas() {
+    async function cargarEstadisticas(fecha) {
         try {
-            const resp = await fetch('/api/citas/estadisticas');
+            const url = fecha ? `/api/citas/estadisticas?fecha=${encodeURIComponent(fecha)}` : '/api/citas/estadisticas';
+            const resp = await fetch(url);
             if (resp.ok) {
                 const stats = await resp.json();
                 document.getElementById('kpiTotalCitas').textContent = stats.totalCitas || 0;
@@ -548,6 +553,22 @@
         } catch (e) {
             console.error(e);
         }
+    }
+
+    function actualizarTarjetasKPI(citasBase) {
+        const lista = Array.isArray(citasBase) ? citasBase : [];
+        const total = lista.length;
+        const programadas = lista.filter(c => {
+            const est = (c.estado || '').toUpperCase();
+            return est === 'PROGRAMADA' || est === 'PENDIENTE';
+        }).length;
+        const atendidas = lista.filter(c => (c.estado || '').toUpperCase() === 'ATENDIDA').length;
+        const canceladas = lista.filter(c => (c.estado || '').toUpperCase() === 'CANCELADA').length;
+
+        document.getElementById('kpiTotalCitas').textContent = total;
+        document.getElementById('kpiPendientes').textContent = programadas;
+        document.getElementById('kpiAtendidas').textContent = atendidas;
+        document.getElementById('kpiCanceladas').textContent = canceladas;
     }
 
     async function cargarComboMascotas() {
@@ -660,7 +681,7 @@
     }
 
     function irAHoy() {
-        const hoy = new Date().toISOString().split('T')[0];
+        const hoy = formatearFechaLocalISO(new Date());
         fechaAgendaSeleccionada = hoy;
         document.getElementById('agendaFechaPicker').value = hoy;
         renderizarAgenda();
@@ -669,7 +690,7 @@
     function cambiarDiaRelativo(deltaDias) {
         const d = new Date(fechaAgendaSeleccionada + 'T00:00:00');
         d.setDate(d.getDate() + deltaDias);
-        const nuevoStr = d.toISOString().split('T')[0];
+        const nuevoStr = formatearFechaLocalISO(d);
         fechaAgendaSeleccionada = nuevoStr;
         document.getElementById('agendaFechaPicker').value = nuevoStr;
         renderizarAgenda();
@@ -707,6 +728,7 @@
 
         const textoFiltro = (filtroVet && filtroVet !== 'TODOS') ? 'citas asignadas' : 'citas agendadas';
         contador.textContent = `${citasDelDia.length} ${citasDelDia.length === 1 ? 'cita' : 'citas'} (${textoFiltro} hoy)`;
+        actualizarTarjetasKPI(citasDelDia);
 
         HORAS_JORNADA.forEach(horaSlot => {
             const row = document.createElement('div');
@@ -875,11 +897,18 @@
      */
     function aplicarFiltrosLista() {
         const q = (document.getElementById('filtroTexto').value || '').toLowerCase().trim();
+        const fechaFiltro = document.getElementById('filtroFechaLista') ? document.getElementById('filtroFechaLista').value : '';
         const estado = document.getElementById('filtroEstadoLista').value;
         const filtroVet = document.getElementById('filtroVeterinarioLista') ? document.getElementById('filtroVeterinarioLista').value : (esVeterinario && usuarioActualId ? String(usuarioActualId) : 'TODOS');
 
         const citasArray = Array.isArray(citasGlobal) ? citasGlobal : [];
-        citasFiltradasLista = citasArray.filter(c => {
+        const citasBaseFechaVet = citasArray.filter(c => {
+            const cumpleFecha = !fechaFiltro || (c.fecha === fechaFiltro);
+            const cumpleVet = (filtroVet === 'TODOS') || (String(c.veterinarioId) === String(filtroVet));
+            return cumpleFecha && cumpleVet;
+        });
+
+        citasFiltradasLista = citasBaseFechaVet.filter(c => {
             const cumpleTexto = !q ||
                 (c.mascotaNombre && c.mascotaNombre.toLowerCase().includes(q)) ||
                 (c.motivo && c.motivo.toLowerCase().includes(q)) ||
@@ -887,17 +916,19 @@
                 (c.veterinarioNombre && c.veterinarioNombre.toLowerCase().includes(q));
 
             const cumpleEstado = (estado === 'TODOS') || ((c.estado || '').toUpperCase() === estado);
-            const cumpleVet = (filtroVet === 'TODOS') || (String(c.veterinarioId) === String(filtroVet));
 
-            return cumpleTexto && cumpleEstado && cumpleVet;
+            return cumpleTexto && cumpleEstado;
         });
 
+        actualizarTarjetasKPI(citasBaseFechaVet);
         paginaActualLista = 1;
         renderizarPaginacionLista();
     }
 
     function limpiarFiltrosLista() {
         document.getElementById('filtroTexto').value = '';
+        const filtroFecha = document.getElementById('filtroFechaLista');
+        if (filtroFecha) filtroFecha.value = formatearFechaLocalISO(new Date());
         document.getElementById('filtroEstadoLista').value = 'TODOS';
         const selLista = document.getElementById('filtroVeterinarioLista');
         if (selLista) {

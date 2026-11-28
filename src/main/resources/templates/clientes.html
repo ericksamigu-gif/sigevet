@@ -395,9 +395,11 @@
         const filtroMascotas = document.getElementById('filtroMascotas').value;
 
         clientesFiltrados = clientesGlobal.filter(c => {
+            const nombreCompleto = `${c.nombre || ''} ${c.apellido || ''}`.toLowerCase().trim();
+            const nombreInvertido = `${c.apellido || ''} ${c.nombre || ''}`.toLowerCase().trim();
             const cumpleTexto = !query ||
-                (c.nombre && c.nombre.toLowerCase().includes(query)) ||
-                (c.apellido && c.apellido.toLowerCase().includes(query)) ||
+                nombreCompleto.includes(query) ||
+                nombreInvertido.includes(query) ||
                 (c.dni && c.dni.toLowerCase().includes(query)) ||
                 (c.telefono && c.telefono.toLowerCase().includes(query)) ||
                 (c.correo && c.correo.toLowerCase().includes(query));

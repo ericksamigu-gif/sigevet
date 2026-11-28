@@ -316,13 +316,19 @@ public class CitaRestController {
     }
 
     /**
-     * Estadísticas del día actual para las tarjetas KPI de citas
+     * Estadísticas del día indicado (o día actual por defecto) para las tarjetas KPI de citas
      */
     @GetMapping("/estadisticas")
-    public ResponseEntity<Map<String, Object>> obtenerEstadisticas() {
-        LocalDate hoy = LocalDate.now();
+    public ResponseEntity<Map<String, Object>> obtenerEstadisticas(@RequestParam(required = false) String fecha) {
+        LocalDate fechaObjetivo = LocalDate.now();
+        if (fecha != null && !fecha.trim().isEmpty()) {
+            try {
+                fechaObjetivo = LocalDate.parse(fecha.trim());
+            } catch (Exception ignored) {}
+        }
+        final LocalDate fechaFiltro = fechaObjetivo;
         List<Cita> citasDelDia = citaRepository.findAll().stream()
-                .filter(c -> c.getFecha() != null && c.getFecha().equals(hoy))
+                .filter(c -> c.getFecha() != null && c.getFecha().equals(fechaFiltro))
                 .toList();
         long totalCitas = citasDelDia.size();
 

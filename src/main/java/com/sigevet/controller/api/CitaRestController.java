@@ -155,12 +155,6 @@ public class CitaRestController {
             ));
         }
 
-        if (citasActivasMascota.size() >= 2) {
-            return ResponseEntity.badRequest().body(Map.of(
-                    "error", "La mascota paciente '" + mascota.getNombre() + "' ya alcanzó el máximo permitido de 2 citas en el día (" + fecha + ")."
-            ));
-        }
-
         Cita citaPosterior = citasActivasMascota.stream()
                 .filter(c -> hora.isBefore(c.getHora()))
                 .findFirst()
@@ -271,12 +265,6 @@ public class CitaRestController {
                 if (cruceMascota) {
                     return ResponseEntity.badRequest().body(Map.of(
                             "error", "El paciente ya cuenta con otra cita activa en la fecha " + nuevaFecha + " a las " + nuevaHora + ". No se permite solapar horarios del mismo paciente."
-                    ));
-                }
-
-                if (citasActivasMascota.size() >= 2) {
-                    return ResponseEntity.badRequest().body(Map.of(
-                            "error", "La mascota paciente ya alcanzó el máximo permitido de 2 citas en el día (" + nuevaFecha + ")."
                     ));
                 }
 

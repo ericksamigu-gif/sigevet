@@ -50,7 +50,7 @@
 <!-- ==========================================================================
      FRAGMENT: SIDEBAR (PERSISTENTE)
      ========================================================================== -->
-<aside class="sidebar" th:fragment="sidebar(activeItem)">
+<aside class="sidebar" id="appSidebar" th:fragment="sidebar(activeItem)">
     <!-- Cabecera de Marca -->
     <div class="brand-header">
         <div class="brand-icon">🐾</div>
@@ -58,6 +58,7 @@
             <div class="brand-title">SIGEVET</div>
             <div class="brand-subtitle">Gestión Veterinaria</div>
         </div>
+        <button type="button" class="sidebar-close-btn" onclick="toggleMobileMenu(false)" aria-label="Cerrar menú">&times;</button>
     </div>
 
     <!-- Botón de acción principal adaptativo -->
@@ -193,6 +194,14 @@
      FRAGMENT: TOP NAVBAR
      ========================================================================== -->
 <header class="top-navbar" th:fragment="topbar(searchPlaceholder)">
+    <button type="button" class="btn-hamburger" id="btnHamburger" onclick="toggleMobileMenu()" aria-label="Abrir menú de navegación">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+    </button>
+
     <div class="search-box">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
             <circle cx="11" cy="11" r="8"></circle>
@@ -210,10 +219,10 @@
             Token Activo
         </div> -->
 
-        <button type="button" onclick="abrirModalCambiarClave()" title="Cambiar mi contraseña"
+        <button type="button" id="btnCambiarClaveTop" onclick="abrirModalCambiarClave()" title="Cambiar mi contraseña"
                 style="display:inline-flex; align-items:center; gap:6px; padding:7px 12px; border-radius:8px; border:1px solid #cbd5e1; background:#f8fafc; color:#334155; font-size:12px; font-weight:700; cursor:pointer; transition:all 0.2s;"
                 onmouseover="this.style.background='#e2e8f0'" onmouseout="this.style.background='#f8fafc'">
-            🔑 Cambiar Clave
+            🔑 <span class="btn-clave-text">Cambiar Clave</span>
         </button>
 
         <div class="user-profile-badge">
@@ -267,7 +276,26 @@
         </div>
     </div>
 
+    <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleMobileMenu(false)"></div>
+
     <script>
+        function toggleMobileMenu(forceState) {
+            const sidebar = document.getElementById('appSidebar') || document.querySelector('.sidebar');
+            const backdrop = document.getElementById('sidebarBackdrop');
+            if (!sidebar) return;
+            const open = typeof forceState === 'boolean' ? forceState : !sidebar.classList.contains('mobile-open');
+            sidebar.classList.toggle('mobile-open', open);
+            if (backdrop) backdrop.classList.toggle('active', open);
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            document.querySelectorAll('.sidebar .nav-link, .sidebar .btn-action-primary').forEach(el => {
+                el.addEventListener('click', () => {
+                    if (window.innerWidth <= 768) toggleMobileMenu(false);
+                });
+            });
+        });
+
         function abrirModalCambiarClave() {
             const form = document.getElementById('formCambiarClave');
             if (form) form.reset();

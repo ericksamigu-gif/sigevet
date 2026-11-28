@@ -224,6 +224,16 @@ public class AtencionMedicaRestController {
                 Optional<Cita> citaOpt = citaRepository.findById(citaId);
                 if (citaOpt.isPresent()) {
                     cita = citaOpt.get();
+                    LocalDate hoy = LocalDate.now();
+                    LocalTime ahora = LocalTime.now();
+                    if (cita.getFecha() != null && cita.getHora() != null &&
+                            (cita.getFecha().isAfter(hoy) || (cita.getFecha().equals(hoy) && cita.getHora().isAfter(ahora)))) {
+                        return ResponseEntity.badRequest().body(Map.of(
+                                "error", "No se puede atender una cita antes de su horario programado (" + cita.getFecha() + " " +
+                                         cita.getHora().toString().substring(0, Math.min(5, cita.getHora().toString().length())) +
+                                         "). Edite la cita a la hora actual si desea atenderla ahora."
+                        ));
+                    }
                     mascota = cita.getMascota();
                     // Al registrar la atención, la cita pasa automáticamente a ATENDIDA
                     cita.setEstado("ATENDIDA");
@@ -381,7 +391,16 @@ public class AtencionMedicaRestController {
                 ? "Dr. " + a.getVeterinario().getNombre() + " " + a.getVeterinario().getApellido()
                 : "No asignado";
 
-        return new AtencionMedicaDTO(
+        String horaAtencion = "";
+        if (a.getCita() != null && a.getCita().getHora() != null) {
+            horaAtencion = a.getCita().getHora().toString();
+            if (horaAtencion.length() > 5) horaAtencion = horaAtencion.substring(0, 5);
+        } else if (a.getFechaCreacion() != null) {
+            horaAtencion = a.getFechaCreacion().toLocalTime().toString();
+            if (horaAtencion.length() > 5) horaAtencion = horaAtencion.substring(0, 5);
+        }
+
+        AtencionMedicaDTO dto = new AtencionMedicaDTO(
                 a.getId(),
                 a.getFecha(),
                 a.getDiagnostico(),
@@ -401,5 +420,7 @@ public class AtencionMedicaRestController {
                 vetId,
                 vetNombre
         );
+        dto.setHora(horaAtencion);
+        return dto;
     }
 }

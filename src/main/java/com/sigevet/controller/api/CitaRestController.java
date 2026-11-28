@@ -140,16 +140,35 @@ public class CitaRestController {
             ));
         }
 
-        // Regla de Negocio (RN-02): No solapamiento de paciente (un mismo paciente no puede tener 2 citas activas en la misma fecha y hora)
-        List<Cita> citasDeMascota = citaRepository.findByMascotaIdAndFecha(mascotaId, fecha);
-        boolean cruceMascota = citasDeMascota.stream()
-                .filter(c -> c.getHora() != null && c.getHora().equals(hora))
-                .anyMatch(c -> !"CANCELADA".equalsIgnoreCase(c.getEstado()));
+        // Regla de Negocio (RN-02 + Máximo 2 citas/día + Orden cronológico por paciente)
+        List<Cita> citasActivasMascota = citaRepository.findByMascotaIdAndFecha(mascotaId, fecha).stream()
+                .filter(c -> c.getHora() != null)
+                .filter(c -> !"CANCELADA".equalsIgnoreCase(c.getEstado()))
+                .toList();
 
+        boolean cruceMascota = citasActivasMascota.stream()
+                .anyMatch(c -> c.getHora().equals(hora));
         if (cruceMascota) {
             return ResponseEntity.badRequest().body(Map.of(
                     "error", "La mascota paciente '" + mascota.getNombre() + "' ya tiene otra cita activa agendada en la fecha " +
                              fecha + " a las " + hora + ". No es posible solapar la atención del mismo paciente."
+            ));
+        }
+
+        if (citasActivasMascota.size() >= 2) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "error", "La mascota paciente '" + mascota.getNombre() + "' ya alcanzó el máximo permitido de 2 citas en el día (" + fecha + ")."
+            ));
+        }
+
+        Cita citaPosterior = citasActivasMascota.stream()
+                .filter(c -> hora.isBefore(c.getHora()))
+                .findFirst()
+                .orElse(null);
+        if (citaPosterior != null) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "error", "No se puede programar una cita a las " + hora + " porque '" + mascota.getNombre() +
+                             "' ya tiene una cita registrada más tarde ese día (" + citaPosterior.getHora() + ")."
             ));
         }
 
@@ -202,10 +221,10 @@ public class CitaRestController {
                 }
             }
 
-            // Regla de Negocio (RN-09): Edición restringida para citas Atendidas
-            if ("ATENDIDA".equalsIgnoreCase(cita.getEstado()) && (!nuevaFecha.equals(cita.getFecha()) || !nuevaHora.equals(cita.getHora()))) {
+            // Regla de Negocio: Solo permitir editar citas en estado PROGRAMADA o CANCELADA (ATENDIDA es solo lectura)
+            if ("ATENDIDA".equalsIgnoreCase(cita.getEstado())) {
                 return ResponseEntity.badRequest().body(Map.of(
-                        "error", "Una cita que ya fue ATENDIDA no puede cambiar de fecha u hora para mantener la integridad de la historia clínica."
+                        "error", "Una cita en estado ATENDIDA es de solo lectura y no puede ser modificada."
                 ));
             }
 
@@ -238,18 +257,36 @@ public class CitaRestController {
                 }
             }
 
-            // Regla de Negocio (RN-02): Validar cruce de horario del paciente (mascota)
+            // Regla de Negocio (RN-02 + Máximo 2 citas/día + Orden cronológico por paciente)
             Integer targetMascotaId = mascotaIdObj != null ? Integer.parseInt(mascotaIdObj.toString()) : (cita.getMascota() != null ? cita.getMascota().getId() : null);
             if (!"CANCELADA".equalsIgnoreCase(nuevoEstado) && targetMascotaId != null) {
-                List<Cita> citasDeMascota = citaRepository.findByMascotaIdAndFecha(targetMascotaId, nuevaFecha);
-                boolean cruceMascota = citasDeMascota.stream()
+                List<Cita> citasActivasMascota = citaRepository.findByMascotaIdAndFecha(targetMascotaId, nuevaFecha).stream()
                         .filter(c -> !c.getId().equals(id))
-                        .filter(c -> c.getHora() != null && c.getHora().equals(nuevaHora))
-                        .anyMatch(c -> !"CANCELADA".equalsIgnoreCase(c.getEstado()));
+                        .filter(c -> c.getHora() != null)
+                        .filter(c -> !"CANCELADA".equalsIgnoreCase(c.getEstado()))
+                        .toList();
 
+                boolean cruceMascota = citasActivasMascota.stream()
+                        .anyMatch(c -> c.getHora().equals(nuevaHora));
                 if (cruceMascota) {
                     return ResponseEntity.badRequest().body(Map.of(
                             "error", "El paciente ya cuenta con otra cita activa en la fecha " + nuevaFecha + " a las " + nuevaHora + ". No se permite solapar horarios del mismo paciente."
+                    ));
+                }
+
+                if (citasActivasMascota.size() >= 2) {
+                    return ResponseEntity.badRequest().body(Map.of(
+                            "error", "La mascota paciente ya alcanzó el máximo permitido de 2 citas en el día (" + nuevaFecha + ")."
+                    ));
+                }
+
+                Cita citaPosterior = citasActivasMascota.stream()
+                        .filter(c -> nuevaHora.isBefore(c.getHora()))
+                        .findFirst()
+                        .orElse(null);
+                if (citaPosterior != null) {
+                    return ResponseEntity.badRequest().body(Map.of(
+                            "error", "No se puede programar la cita a las " + nuevaHora + " porque la mascota ya tiene una cita registrada más tarde ese día (" + citaPosterior.getHora() + ")."
                     ));
                 }
             }

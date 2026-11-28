@@ -527,6 +527,7 @@
                     clienteTelefono: m.clienteTelefono,
                     totalConsultas: atencionesMascota.length,
                     ultimaFecha: ultimaAtencion ? ultimaAtencion.fecha : null,
+                    ultimaHora: ultimaAtencion ? ultimaAtencion.hora : null,
                     ultimoVeterinario: ultimaAtencion ? ultimaAtencion.veterinarioNombre : null,
                     ultimoDiagnostico: ultimaAtencion ? ultimaAtencion.diagnostico : null
                 };
@@ -671,7 +672,7 @@
                 </td>
                 <td>
                     ${p.ultimaFecha ? `
-                        <strong style="color:#0f766e; display:block;">${p.ultimaFecha}</strong>
+                        <strong style="color:#0f766e; display:block;">${p.ultimaFecha}${p.ultimaHora ? ' • ' + p.ultimaHora : ''}</strong>
                         <small style="color:#64748b;">${p.ultimoVeterinario || 'Dr. Asignado'}</small>
                     ` : '<span style="color:#94a3b8; font-style:italic;">Sin atenciones previas</span>'}
                 </td>
@@ -847,7 +848,7 @@
                 <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px; flex-wrap:wrap; gap:10px;">
                     <div>
                         <div style="display:flex; align-items:center; gap:10px;">
-                            <strong style="color:#0f766e; font-size:16px;">📅 Consulta Médica: ${a.fecha}</strong>
+                            <strong style="color:#0f766e; font-size:16px;">📅 Consulta Médica: ${a.fecha}${a.hora ? ' — ' + a.hora : ''}</strong>
                             <span style="background:#e0f2fe; color:#0369a1; font-size:11px; font-weight:800; padding:3px 8px; border-radius:6px;">Folio #AT-${a.id}</span>
                         </div>
                         <div style="color:#64748b; font-size:13px; margin-top:2px;">
@@ -895,7 +896,7 @@
             const a = await resp.json();
 
             document.getElementById('fichaFolio').textContent = `Folio: #AT-${a.id}`;
-            document.getElementById('fichaFecha').textContent = a.fecha || '--';
+            document.getElementById('fichaFecha').textContent = a.fecha ? (a.hora ? `${a.fecha} ${a.hora}` : a.fecha) : '--';
             document.getElementById('fichaPaciente').textContent = a.mascotaNombre || '--';
             document.getElementById('fichaEspecieRaza').textContent = `${a.mascotaEspecie || ''} • ${a.mascotaRaza || ''}`;
             document.getElementById('fichaPropietario').textContent = a.clienteNombre || '--';
@@ -1067,11 +1068,11 @@
                         <table>
                             <thead>
                                 <tr style="background:#f1f5f9;">
-                                    <th style="width:90px;">Fecha</th><th style="width:120px;">Veterinario</th><th>Diagnóstico</th><th>Tratamiento y Receta</th>
+                                    <th style="width:105px;">Fecha / Hora</th><th style="width:120px;">Veterinario</th><th>Diagnóstico</th><th>Tratamiento y Receta</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                ${atenciones.map(a => `<tr><td style="font-weight:bold; vertical-align:top;">${a.fecha}</td><td style="vertical-align:top;">${a.veterinarioNombre}</td><td style="font-weight:600; color:#0f766e; vertical-align:top;">${a.diagnostico}</td><td style="vertical-align:top; white-space:pre-line;">${a.tratamiento}</td></tr>`).join('')}
+                                ${atenciones.map(a => `<tr><td style="font-weight:bold; vertical-align:top;">${a.fecha}${a.hora ? '<br><small style="color:#64748b; font-weight:600;">' + a.hora + '</small>' : ''}</td><td style="vertical-align:top;">${a.veterinarioNombre}</td><td style="font-weight:600; color:#0f766e; vertical-align:top;">${a.diagnostico}</td><td style="vertical-align:top; white-space:pre-line;">${a.tratamiento}</td></tr>`).join('')}
                             </tbody>
                         </table>
                     `}

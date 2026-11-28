@@ -1177,8 +1177,15 @@
         } else {
             document.getElementById('inputVeterinarioId').disabled = false;
         }
+        ['inputFecha', 'inputHora', 'inputMascotaId', 'inputMotivo', 'inputEstado'].forEach(id => {
+            document.getElementById(id).disabled = false;
+        });
+        const btnGuardar = document.getElementById('btnGuardar');
+        btnGuardar.disabled = false;
+        btnGuardar.style.opacity = '';
+        btnGuardar.style.cursor = '';
         document.getElementById('modalTitulo').innerHTML = '<span>➕</span> Programar Nueva Cita';
-        document.getElementById('btnGuardar').textContent = 'Guardar Cita';
+        btnGuardar.textContent = 'Guardar Cita';
         document.getElementById('modalCita').classList.add('active');
     }
 
@@ -1188,18 +1195,37 @@
             if (!resp.ok) throw new Error("No se pudo obtener la cita");
             const c = await resp.json();
 
+            const estadoUpper = (c.estado || 'PROGRAMADA').toUpperCase();
+            const esAtendida = estadoUpper === 'ATENDIDA';
+
             document.getElementById('citaId').value = c.id;
             document.getElementById('inputFecha').value = c.fecha || '';
             document.getElementById('inputHora').value = c.horaFormateada || '';
             document.getElementById('inputMascotaId').value = c.mascotaId || '';
             const selVetEdit = document.getElementById('inputVeterinarioId');
             selVetEdit.value = c.veterinarioId || '';
-            selVetEdit.disabled = esVeterinario;
+            selVetEdit.disabled = esAtendida || esVeterinario;
             document.getElementById('inputMotivo').value = c.motivo || '';
-            document.getElementById('inputEstado').value = (c.estado || 'PROGRAMADA').toUpperCase();
+            document.getElementById('inputEstado').value = estadoUpper;
 
-            document.getElementById('modalTitulo').innerHTML = '<span>✏️</span> Editar Cita';
-            document.getElementById('btnGuardar').textContent = 'Actualizar Cambios';
+            ['inputFecha', 'inputHora', 'inputMascotaId', 'inputMotivo', 'inputEstado'].forEach(campoId => {
+                document.getElementById(campoId).disabled = esAtendida;
+            });
+
+            const btnGuardar = document.getElementById('btnGuardar');
+            if (esAtendida) {
+                document.getElementById('modalTitulo').innerHTML = '<span>👁️</span> Detalle de Cita (Atendida — Solo Lectura)';
+                btnGuardar.textContent = 'Solo Lectura';
+                btnGuardar.disabled = true;
+                btnGuardar.style.opacity = '0.5';
+                btnGuardar.style.cursor = 'not-allowed';
+            } else {
+                document.getElementById('modalTitulo').innerHTML = '<span>✏️</span> Editar Cita';
+                btnGuardar.textContent = 'Actualizar Cambios';
+                btnGuardar.disabled = false;
+                btnGuardar.style.opacity = '';
+                btnGuardar.style.cursor = '';
+            }
             document.getElementById('modalCita').classList.add('active');
         } catch (e) {
             mostrarToast("Error al cargar la cita", "error");
@@ -1286,6 +1312,16 @@
 
         const c = citasGlobal.find(item => item.id === id);
         if (!c) return;
+
+        // Validar que haya llegado la fecha/hora programada de la cita antes de atenderla
+        const ahora = new Date();
+        const hoyStr = formatearFechaLocalISO(ahora);
+        const horaActualStr = `${String(ahora.getHours()).padStart(2, '0')}:${String(ahora.getMinutes()).padStart(2, '0')}`;
+        const horaCita = c.horaFormateada || '';
+        if (c.fecha && horaCita && (c.fecha > hoyStr || (c.fecha === hoyStr && horaCita > horaActualStr))) {
+            mostrarToast(`Aún no es el horario de esta cita (${c.fecha} ${horaCita}). Si desea atenderla ahora, edite primero la hora de la cita a la hora actual.`, "error");
+            return;
+        }
 
         document.getElementById('formAtenderCita').reset();
         document.getElementById('atenderCitaId').value = c.id;

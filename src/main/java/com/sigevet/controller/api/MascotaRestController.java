@@ -112,6 +112,15 @@ public class MascotaRestController {
             Map<String, Object> map = new HashMap<>();
             map.put("id", a.getId());
             map.put("fecha", a.getFecha());
+            String horaAt = "";
+            if (a.getCita() != null && a.getCita().getHora() != null) {
+                horaAt = a.getCita().getHora().toString();
+                if (horaAt.length() > 5) horaAt = horaAt.substring(0, 5);
+            } else if (a.getFechaCreacion() != null) {
+                horaAt = a.getFechaCreacion().toLocalTime().toString();
+                if (horaAt.length() > 5) horaAt = horaAt.substring(0, 5);
+            }
+            map.put("hora", horaAt);
             map.put("diagnostico", a.getDiagnostico());
             map.put("tratamiento", a.getTratamiento());
             map.put("vacunas", a.getVacunas());

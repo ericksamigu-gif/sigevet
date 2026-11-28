@@ -6,6 +6,7 @@ public class AtencionMedicaDTO {
 
     private Integer id;
     private LocalDate fecha;
+    private String hora;
     private String diagnostico;
     private String tratamiento;
     private String vacunas;
@@ -74,6 +75,14 @@ public class AtencionMedicaDTO {
 
     public void setFecha(LocalDate fecha) {
         this.fecha = fecha;
+    }
+
+    public String getHora() {
+        return hora;
+    }
+
+    public void setHora(String hora) {
+        this.hora = hora;
     }
 
     public String getDiagnostico() {

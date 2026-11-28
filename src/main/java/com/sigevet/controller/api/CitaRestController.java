@@ -316,23 +316,26 @@ public class CitaRestController {
     }
 
     /**
-     * Estadísticas para las tarjetas KPI de citas
+     * Estadísticas del día actual para las tarjetas KPI de citas
      */
     @GetMapping("/estadisticas")
     public ResponseEntity<Map<String, Object>> obtenerEstadisticas() {
-        List<Cita> todas = citaRepository.findAll();
-        long totalCitas = todas.size();
+        LocalDate hoy = LocalDate.now();
+        List<Cita> citasDelDia = citaRepository.findAll().stream()
+                .filter(c -> c.getFecha() != null && c.getFecha().equals(hoy))
+                .toList();
+        long totalCitas = citasDelDia.size();
 
-        long pendientesProgramadas = todas.stream()
+        long pendientesProgramadas = citasDelDia.stream()
                 .filter(c -> c.getEstado() != null &&
                         (c.getEstado().equalsIgnoreCase("PROGRAMADA") || c.getEstado().equalsIgnoreCase("PENDIENTE")))
                 .count();
 
-        long atendidas = todas.stream()
+        long atendidas = citasDelDia.stream()
                 .filter(c -> c.getEstado() != null && c.getEstado().equalsIgnoreCase("ATENDIDA"))
                 .count();
 
-        long canceladas = todas.stream()
+        long canceladas = citasDelDia.stream()
                 .filter(c -> c.getEstado() != null && c.getEstado().equalsIgnoreCase("CANCELADA"))
                 .count();
 

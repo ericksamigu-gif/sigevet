@@ -99,6 +99,15 @@ public class CitaRestController {
         LocalDate fecha = LocalDate.parse(fechaStr.trim());
         LocalTime hora = LocalTime.parse(horaStr.trim());
 
+        // Regla de Negocio: Solo permitir citas dentro de la jornada clínica (08:00 - 19:00)
+        LocalTime inicioJornada = LocalTime.of(8, 0);
+        LocalTime finJornada = LocalTime.of(19, 0);
+        if (hora.isBefore(inicioJornada) || hora.isAfter(finJornada)) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "error", "La hora de la cita debe estar dentro de la jornada clínica (08:00 AM a 07:00 PM)."
+            ));
+        }
+
         // Regla de Negocio (No retroactividad): Solo permitir agendar citas en el horario actual o posterior
         LocalDateTime fechaHoraCita = LocalDateTime.of(fecha, hora);
         if (fechaHoraCita.isBefore(LocalDateTime.now().minusMinutes(1))) {
@@ -198,6 +207,17 @@ public class CitaRestController {
                 return ResponseEntity.badRequest().body(Map.of(
                         "error", "Una cita que ya fue ATENDIDA no puede cambiar de fecha u hora para mantener la integridad de la historia clínica."
                 ));
+            }
+
+            // Regla de Negocio: Validar jornada clínica (08:00 - 19:00) en citas activas
+            if (!"ATENDIDA".equalsIgnoreCase(nuevoEstado) && !"CANCELADA".equalsIgnoreCase(nuevoEstado)) {
+                LocalTime inicioJornada = LocalTime.of(8, 0);
+                LocalTime finJornada = LocalTime.of(19, 0);
+                if (nuevaHora.isBefore(inicioJornada) || nuevaHora.isAfter(finJornada)) {
+                    return ResponseEntity.badRequest().body(Map.of(
+                            "error", "La hora de la cita debe estar dentro de la jornada clínica (08:00 AM a 07:00 PM)."
+                    ));
+                }
             }
 
             // Validar cruce de horario del doctor si la cita permanece activa (no cancelada)

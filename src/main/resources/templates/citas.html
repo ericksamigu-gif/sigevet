@@ -231,7 +231,7 @@
 
                     <div class="form-group">
                         <label for="inputHora">Hora de la Cita <span class="required" style="color:#ef4444; font-weight:800;">*</span></label>
-                        <input type="time" id="inputHora" required>
+                        <input type="time" id="inputHora" min="08:00" max="19:00" required>
                     </div>
                 </div>
 
@@ -1079,11 +1079,53 @@
      * MODALES & CRUD DE CITAS
      * =========================================================================
      */
+    function formatearFechaLocalISO(date) {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    }
+
+    function calcularFechaHoraPorDefecto() {
+        const ahora = new Date();
+        const hoyStr = formatearFechaLocalISO(ahora);
+        const hh = ahora.getHours();
+        const mm = ahora.getMinutes();
+
+        let fechaDef = hoyStr;
+        let horaDef = '08:00';
+
+        if (hh < 8) {
+            // Antes del inicio de jornada -> hoy a las 08:00
+            fechaDef = hoyStr;
+            horaDef = '08:00';
+        } else if (hh < 19 || (hh === 19 && mm === 0)) {
+            // Dentro de la jornada -> hoy a la hora actual
+            fechaDef = hoyStr;
+            horaDef = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+        } else {
+            // Después del fin de jornada -> día siguiente a las 08:00
+            const manana = new Date(ahora);
+            manana.setDate(manana.getDate() + 1);
+            fechaDef = formatearFechaLocalISO(manana);
+            horaDef = '08:00';
+        }
+
+        // Si en la agenda el usuario está viendo una fecha futura, respetarla a las 08:00
+        if (fechaAgendaSeleccionada && fechaAgendaSeleccionada > hoyStr) {
+            fechaDef = fechaAgendaSeleccionada;
+            horaDef = '08:00';
+        }
+
+        return { fecha: fechaDef, hora: horaDef };
+    }
+
     function abrirModalCrear() {
         document.getElementById('formCita').reset();
         document.getElementById('citaId').value = '';
-        document.getElementById('inputFecha').value = fechaAgendaSeleccionada || new Date().toISOString().split('T')[0];
-        document.getElementById('inputHora').value = '09:00';
+        const defecto = calcularFechaHoraPorDefecto();
+        document.getElementById('inputFecha').value = defecto.fecha;
+        document.getElementById('inputHora').value = defecto.hora;
         document.getElementById('inputEstado').value = 'PROGRAMADA';
         if (esVeterinario && usuarioActualId) {
             document.getElementById('inputVeterinarioId').value = String(usuarioActualId);
@@ -1125,6 +1167,15 @@
         const fechaVal = document.getElementById('inputFecha').value;
         const horaVal = document.getElementById('inputHora').value;
         const estadoVal = document.getElementById('inputEstado').value;
+
+        // Validación frontend de jornada clínica (08:00 a 19:00)
+        if (horaVal && estadoVal !== 'ATENDIDA' && estadoVal !== 'CANCELADA') {
+            if (horaVal < '08:00' || horaVal > '19:00') {
+                mostrarToast("La hora de la cita debe estar dentro de la jornada clínica (08:00 AM a 07:00 PM).", "error");
+                document.getElementById('inputHora').focus();
+                return;
+            }
+        }
 
         // Validación frontend de no retroactividad
         if (fechaVal && horaVal && estadoVal !== 'ATENDIDA' && estadoVal !== 'CANCELADA') {

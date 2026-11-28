@@ -233,7 +233,12 @@
 
                     <div class="form-group">
                         <label for="inputHora">Hora de la Cita <span class="required" style="color:#ef4444; font-weight:800;">*</span></label>
-                        <input type="time" id="inputHora" min="08:00" max="19:00" required>
+                        <div style="display:flex; gap:8px; align-items:stretch;">
+                            <input type="time" id="inputHora" min="08:00" max="19:00" required style="flex:1;">
+                            <button type="button" id="btnHoraAhora" class="btn-secondary" onclick="establecerHoraPresente()" title="Colocar fecha y hora actual" style="white-space:nowrap; padding:0 12px; font-size:12px; font-weight:700;">
+                                🕒 Ahora
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -1177,7 +1182,7 @@
         } else {
             document.getElementById('inputVeterinarioId').disabled = false;
         }
-        ['inputFecha', 'inputHora', 'inputMascotaId', 'inputMotivo', 'inputEstado'].forEach(id => {
+        ['inputFecha', 'inputHora', 'inputMascotaId', 'inputMotivo', 'inputEstado', 'btnHoraAhora'].forEach(id => {
             document.getElementById(id).disabled = false;
         });
         const btnGuardar = document.getElementById('btnGuardar');
@@ -1208,7 +1213,7 @@
             document.getElementById('inputMotivo').value = c.motivo || '';
             document.getElementById('inputEstado').value = estadoUpper;
 
-            ['inputFecha', 'inputHora', 'inputMascotaId', 'inputMotivo', 'inputEstado'].forEach(campoId => {
+            ['inputFecha', 'inputHora', 'inputMascotaId', 'inputMotivo', 'inputEstado', 'btnHoraAhora'].forEach(campoId => {
                 document.getElementById(campoId).disabled = esAtendida;
             });
 
@@ -1230,6 +1235,21 @@
         } catch (e) {
             mostrarToast("Error al cargar la cita", "error");
         }
+    }
+
+    function establecerHoraPresente() {
+        const ahora = new Date();
+        const hoyStr = formatearFechaLocalISO(ahora);
+        const horaStr = `${String(ahora.getHours()).padStart(2, '0')}:${String(ahora.getMinutes()).padStart(2, '0')}`;
+
+        if (horaStr < '08:00' || horaStr > '19:00') {
+            mostrarToast("La hora actual está fuera de la jornada clínica (08:00 AM - 07:00 PM).", "error");
+            return;
+        }
+
+        document.getElementById('inputFecha').value = hoyStr;
+        document.getElementById('inputHora').value = horaStr;
+        mostrarToast(`Fecha y hora actualizadas a ${hoyStr} ${horaStr}.`, "info");
     }
 
     function cerrarModalCita() {

@@ -18,6 +18,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -50,7 +51,10 @@ public class ClienteRestController {
             clientes = clienteRepository.findAll();
         }
 
-        List<ClienteDTO> dtos = clientes.stream().map(c -> {
+        List<ClienteDTO> dtos = clientes.stream()
+                .sorted(Comparator.comparing(Cliente::getFechaCreacion, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(Cliente::getId, Comparator.nullsLast(Comparator.reverseOrder())))
+                .map(c -> {
             long totalMascotas = mascotaRepository.countByClienteId(c.getId());
             return new ClienteDTO(
                     c.getId(),

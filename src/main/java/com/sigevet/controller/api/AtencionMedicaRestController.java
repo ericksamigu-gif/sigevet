@@ -90,6 +90,9 @@ public class AtencionMedicaRestController {
 
         List<AtencionMedicaDTO> dtos = atenciones.stream()
                 .map(this::convertirADTO)
+                .sorted(Comparator.comparing(AtencionMedicaDTO::getFecha, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(AtencionMedicaDTO::getHora, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(AtencionMedicaDTO::getId, Comparator.nullsLast(Comparator.reverseOrder())))
                 .collect(Collectors.toList());
 
         return ResponseEntity.ok(dtos);

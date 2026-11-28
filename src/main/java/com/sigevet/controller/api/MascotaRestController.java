@@ -78,7 +78,11 @@ public class MascotaRestController {
             mascotas = mascotaRepository.findAll();
         }
 
-        List<MascotaDTO> dtos = mascotas.stream().map(this::convertirADTO).collect(Collectors.toList());
+        List<MascotaDTO> dtos = mascotas.stream()
+                .sorted(Comparator.comparing(Mascota::getFechaCreacion, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(Mascota::getId, Comparator.nullsLast(Comparator.reverseOrder())))
+                .map(this::convertirADTO)
+                .collect(Collectors.toList());
         return ResponseEntity.ok(dtos);
     }
 
@@ -106,8 +110,16 @@ public class MascotaRestController {
         Mascota m = mascOpt.get();
         MascotaDTO mascotaDTO = convertirADTO(m);
 
-        // 1. Historial de Atenciones Médicas
-        List<AtencionMedica> atenciones = atencionMedicaRepository.findByMascotaIdOrderByFechaDesc(id);
+        // 1. Historial de Atenciones Médicas (ordenado por fecha y hora descendente)
+        List<AtencionMedica> atenciones = new ArrayList<>(atencionMedicaRepository.findByMascotaIdOrderByFechaDesc(id));
+        atenciones.sort(Comparator
+                .comparing(AtencionMedica::getFecha, Comparator.nullsLast(Comparator.reverseOrder()))
+                .thenComparing(a -> {
+                    if (a.getCita() != null && a.getCita().getHora() != null) return a.getCita().getHora();
+                    if (a.getFechaCreacion() != null) return a.getFechaCreacion().toLocalTime();
+                    return null;
+                }, Comparator.nullsLast(Comparator.reverseOrder()))
+                .thenComparing(AtencionMedica::getId, Comparator.nullsLast(Comparator.reverseOrder())));
         List<Map<String, Object>> atencionesList = atenciones.stream().map(a -> {
             Map<String, Object> map = new HashMap<>();
             map.put("id", a.getId());

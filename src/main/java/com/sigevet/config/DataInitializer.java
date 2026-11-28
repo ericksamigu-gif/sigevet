@@ -28,12 +28,12 @@ public class DataInitializer {
             // Asegurar que las columnas activo y auditoría estén actualizadas en las filas existentes
             try (Connection conn = dataSource.getConnection();
                  Statement stmt = conn.createStatement()) {
-                stmt.executeUpdate("UPDATE usuario SET activo = TRUE WHERE activo = FALSE OR activo IS NULL");
-                stmt.executeUpdate("UPDATE cliente SET activo = TRUE WHERE activo = FALSE OR activo IS NULL");
-                stmt.executeUpdate("UPDATE mascota SET activo = TRUE WHERE activo = FALSE OR activo IS NULL");
-                stmt.executeUpdate("UPDATE cita SET activo = TRUE WHERE activo = FALSE OR activo IS NULL");
-                stmt.executeUpdate("UPDATE atencion_medica SET activo = TRUE WHERE activo = FALSE OR activo IS NULL");
-                stmt.executeUpdate("UPDATE reporte SET activo = TRUE WHERE activo = FALSE OR activo IS NULL");
+                stmt.executeUpdate("UPDATE usuario SET activo = TRUE WHERE activo IS NULL");
+                stmt.executeUpdate("UPDATE cliente SET activo = TRUE WHERE activo IS NULL");
+                stmt.executeUpdate("UPDATE mascota SET activo = TRUE WHERE activo IS NULL");
+                stmt.executeUpdate("UPDATE cita SET activo = TRUE WHERE activo IS NULL");
+                stmt.executeUpdate("UPDATE atencion_medica SET activo = TRUE WHERE activo IS NULL");
+                stmt.executeUpdate("UPDATE reporte SET activo = TRUE WHERE activo IS NULL");
             } catch (Exception ignored) {}
 
             // Usuarios con BCrypt y Roles RBAC

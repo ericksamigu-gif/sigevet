@@ -440,7 +440,7 @@
                     listaDoctores.forEach(v => {
                         const opt = document.createElement('option');
                         opt.value = v.id;
-                        opt.textContent = `Dr. ${v.nombre} ${v.apellido}`;
+                        opt.textContent = v.apellido ? `Dr. ${v.nombre} ${v.apellido}` : `Dr. ${v.nombre}`;
                         sel.appendChild(opt);
                     });
                 }

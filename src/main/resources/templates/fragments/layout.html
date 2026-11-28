@@ -210,6 +210,12 @@
             Token Activo
         </div> -->
 
+        <button type="button" onclick="abrirModalCambiarClave()" title="Cambiar mi contraseña"
+                style="display:inline-flex; align-items:center; gap:6px; padding:7px 12px; border-radius:8px; border:1px solid #cbd5e1; background:#f8fafc; color:#334155; font-size:12px; font-weight:700; cursor:pointer; transition:all 0.2s;"
+                onmouseover="this.style.background='#e2e8f0'" onmouseout="this.style.background='#f8fafc'">
+            🔑 Cambiar Clave
+        </button>
+
         <div class="user-profile-badge">
             <div class="user-avatar" id="avatarIniciales">
                 <span th:if="${usuario != null and usuario.nombre != null and usuario.apellido != null and #strings.length(usuario.nombre) > 0 and #strings.length(usuario.apellido) > 0}" 
@@ -230,6 +236,95 @@
             </div>
         </div>
     </div>
+
+    <!-- Modal Global: Cambiar Contraseña Propia -->
+    <div class="modal-overlay" id="modalCambiarClave" style="z-index: 1200;">
+        <div class="modal-container" style="max-width: 440px; width: 95%;">
+            <div class="modal-header">
+                <h3><span>🔑</span> Cambiar Mi Contraseña</h3>
+                <button type="button" class="btn-close-modal" onclick="cerrarModalCambiarClave()">&times;</button>
+            </div>
+            <form id="formCambiarClave" onsubmit="guardarCambioClave(event)">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="inputClaveActual">Contraseña Actual <span class="required" style="color:#ef4444; font-weight:800;">*</span></label>
+                        <input type="password" id="inputClaveActual" placeholder="Ingrese su contraseña actual" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="inputClaveNueva">Nueva Contraseña (mín. 6 caracteres) <span class="required" style="color:#ef4444; font-weight:800;">*</span></label>
+                        <input type="password" id="inputClaveNueva" placeholder="Mínimo 6 caracteres" required minlength="6">
+                    </div>
+                    <div class="form-group">
+                        <label for="inputClaveConfirmar">Confirmar Nueva Contraseña <span class="required" style="color:#ef4444; font-weight:800;">*</span></label>
+                        <input type="password" id="inputClaveConfirmar" placeholder="Repita la nueva contraseña" required minlength="6">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-secondary" onclick="cerrarModalCambiarClave()">Cancelar</button>
+                    <button type="submit" class="btn-primary" id="btnGuardarClave">Actualizar Contraseña</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function abrirModalCambiarClave() {
+            const form = document.getElementById('formCambiarClave');
+            if (form) form.reset();
+            document.getElementById('modalCambiarClave').classList.add('active');
+            setTimeout(() => document.getElementById('inputClaveActual').focus(), 100);
+        }
+
+        function cerrarModalCambiarClave() {
+            document.getElementById('modalCambiarClave').classList.remove('active');
+        }
+
+        async function guardarCambioClave(e) {
+            e.preventDefault();
+            const claveActual = document.getElementById('inputClaveActual').value;
+            const claveNueva = document.getElementById('inputClaveNueva').value;
+            const confirmarClave = document.getElementById('inputClaveConfirmar').value;
+
+            const notificar = (msg, tipo) => {
+                if (typeof window.mostrarToast === 'function') window.mostrarToast(msg, tipo);
+                else alert(msg);
+            };
+
+            if (claveNueva.length < 6) {
+                notificar("La nueva contraseña debe tener al menos 6 caracteres.", "error");
+                return;
+            }
+            if (claveNueva !== confirmarClave) {
+                notificar("Las contraseñas nuevas no coinciden.", "error");
+                return;
+            }
+
+            const btn = document.getElementById('btnGuardarClave');
+            const textoOriginal = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = "Guardando...";
+
+            try {
+                const resp = await fetch('/api/usuarios/cambiar-clave', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    body: JSON.stringify({ claveActual, claveNueva, confirmarClave })
+                });
+                const data = await resp.json().catch(() => ({}));
+                if (!resp.ok) {
+                    notificar(data.error || "No se pudo cambiar la contraseña.", "error");
+                    return;
+                }
+                cerrarModalCambiarClave();
+                notificar(data.mensaje || "Contraseña actualizada exitosamente.", "success");
+            } catch (err) {
+                notificar("Error de conexión con el servidor.", "error");
+            } finally {
+                btn.disabled = false;
+                btn.textContent = textoOriginal;
+            }
+        }
+    </script>
 </header>
 
 

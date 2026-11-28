@@ -84,7 +84,9 @@ public class DataInitializer {
             repo.save(usuario);
         } else {
             usuario.setActivo(true);
-            usuario.setPassword(encoder.encode(passwordPlana));
+            if (usuario.getPassword() == null || usuario.getPassword().isBlank()) {
+                usuario.setPassword(encoder.encode(passwordPlana));
+            }
             usuario.setRol(rol);
             if (usuario.getEstado() == null || usuario.getEstado().isBlank()) {
                 usuario.setEstado("ACTIVO");

@@ -72,6 +72,50 @@ public class UsuarioRestController {
         return ResponseEntity.ok(stats);
     }
 
+    /**
+     * Permite a cualquier usuario autenticado cambiar su propia contraseña validando la clave actual
+     */
+    @PostMapping("/cambiar-clave")
+    public ResponseEntity<?> cambiarClavePropia(@RequestBody Map<String, String> body, HttpServletRequest request) {
+        Usuario sesion = (Usuario) request.getAttribute("usuario");
+        if (sesion == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("error", "Sesión expirada o no autenticada."));
+        }
+
+        String claveActual = body.get("claveActual");
+        String claveNueva = body.get("claveNueva");
+        String confirmarClave = body.get("confirmarClave");
+
+        if (claveActual == null || claveActual.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Debe ingresar su contraseña actual."));
+        }
+        if (claveNueva == null || claveNueva.length() < 6) {
+            return ResponseEntity.badRequest().body(Map.of("error", "La nueva contraseña debe tener al menos 6 caracteres."));
+        }
+        if (confirmarClave != null && !claveNueva.equals(confirmarClave)) {
+            return ResponseEntity.badRequest().body(Map.of("error", "La confirmación de la nueva contraseña no coincide."));
+        }
+
+        Usuario usuarioDb = usuarioRepository.findById(sesion.getId()).orElse(null);
+        if (usuarioDb == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Usuario no encontrado."));
+        }
+
+        if (!passwordEncoder.matches(claveActual, usuarioDb.getPassword())) {
+            return ResponseEntity.badRequest().body(Map.of("error", "La contraseña actual es incorrecta."));
+        }
+
+        if (claveActual.equals(claveNueva)) {
+            return ResponseEntity.badRequest().body(Map.of("error", "La nueva contraseña debe ser diferente a la actual."));
+        }
+
+        usuarioDb.setPassword(passwordEncoder.encode(claveNueva));
+        usuarioRepository.save(usuarioDb);
+
+        return ResponseEntity.ok(Map.of("mensaje", "Contraseña actualizada exitosamente."));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<?> obtenerPorId(@PathVariable Integer id, HttpServletRequest request) {
         if (!esAdministrador(request)) {

@@ -605,6 +605,12 @@
                     opt.textContent = `Dr. ${v.nombre}`;
                     sel.appendChild(opt);
                 });
+                if (esVeterinario && usuarioActualId) {
+                    sel.value = String(usuarioActualId);
+                    sel.disabled = true;
+                    sel.style.backgroundColor = '#f1f5f9';
+                    sel.style.cursor = 'not-allowed';
+                }
 
                 // 2. Selector en Toolbar de Vista Agenda
                 const selAgenda = document.getElementById('filtroVeterinarioAgenda');
@@ -618,6 +624,9 @@
                     });
                     if (esVeterinario && usuarioActualId) {
                         selAgenda.value = String(usuarioActualId);
+                        selAgenda.disabled = true;
+                        selAgenda.style.backgroundColor = '#f1f5f9';
+                        selAgenda.style.cursor = 'not-allowed';
                     }
                 }
 
@@ -633,6 +642,9 @@
                     });
                     if (esVeterinario && usuarioActualId) {
                         selLista.value = String(usuarioActualId);
+                        selLista.disabled = true;
+                        selLista.style.backgroundColor = '#f1f5f9';
+                        selLista.style.cursor = 'not-allowed';
                     }
                 }
 
@@ -1159,7 +1171,11 @@
         document.getElementById('inputHora').value = defecto.hora;
         document.getElementById('inputEstado').value = 'PROGRAMADA';
         if (esVeterinario && usuarioActualId) {
-            document.getElementById('inputVeterinarioId').value = String(usuarioActualId);
+            const selVet = document.getElementById('inputVeterinarioId');
+            selVet.value = String(usuarioActualId);
+            selVet.disabled = true;
+        } else {
+            document.getElementById('inputVeterinarioId').disabled = false;
         }
         document.getElementById('modalTitulo').innerHTML = '<span>➕</span> Programar Nueva Cita';
         document.getElementById('btnGuardar').textContent = 'Guardar Cita';
@@ -1176,7 +1192,9 @@
             document.getElementById('inputFecha').value = c.fecha || '';
             document.getElementById('inputHora').value = c.horaFormateada || '';
             document.getElementById('inputMascotaId').value = c.mascotaId || '';
-            document.getElementById('inputVeterinarioId').value = c.veterinarioId || '';
+            const selVetEdit = document.getElementById('inputVeterinarioId');
+            selVetEdit.value = c.veterinarioId || '';
+            selVetEdit.disabled = esVeterinario;
             document.getElementById('inputMotivo').value = c.motivo || '';
             document.getElementById('inputEstado').value = (c.estado || 'PROGRAMADA').toUpperCase();
 
